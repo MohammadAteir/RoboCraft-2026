@@ -245,7 +245,6 @@ Restart the backend after changing the configuration.
 
 **Competition:** RoboCraft 2.0.0  
 **Phase:** 2  
-**Team ID:** RC2-7GX72TQ1
 
 ---
 
