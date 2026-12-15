@@ -1,0 +1,1172 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TITAN - لوحة مراقبة الطوارئ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #070d19;
+      --bg-grad: radial-gradient(circle at 15% 10%, rgba(56, 189, 248, 0.08), transparent 40%),
+                 radial-gradient(circle at 85% 20%, rgba(34, 197, 94, 0.06), transparent 35%),
+                 linear-gradient(180deg, #070d19 0%, #0b1326 100%);
+      --panel: rgba(17, 28, 52, 0.78);
+      --panel-solid: #111c34;
+      --panel-hover: rgba(24, 39, 72, 0.9);
+      --text: #eef4fc;
+      --muted: #94a3b8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --crit: #ef4444;
+      --accent: #38bdf8;
+      --ecg: #10b981;
+      --border: rgba(56, 189, 248, 0.14);
+      --border-strong: rgba(148, 163, 184, 0.22);
+      --shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.55);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: 'Cairo', Tahoma, Arial, sans-serif;
+      background: var(--bg);
+      background-image: var(--bg-grad);
+      background-attachment: fixed;
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); }
+    ::-webkit-scrollbar-thumb { background: #26395f; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #38548a; }
+
+    /* Animations */
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6); }
+      70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(34, 197, 94, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+    }
+
+    @keyframes pulseRingRed {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.65); }
+      70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+
+    @keyframes critGlow {
+      0%, 100% { border-color: rgba(239, 68, 68, 0.35); box-shadow: 0 0 18px rgba(239, 68, 68, 0.12); }
+      50% { border-color: rgba(239, 68, 68, 0.8); box-shadow: 0 0 28px rgba(239, 68, 68, 0.28); }
+    }
+
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes valuePop {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.08); filter: brightness(1.3); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes rowIn {
+      from { opacity: 0; transform: translateX(-10px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    .pop { animation: valuePop 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      padding: 16px 28px;
+      background: rgba(9, 15, 30, 0.82);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .logo-box {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(16, 185, 129, 0.2));
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.15);
+    }
+
+    .logo-box svg {
+      width: 24px;
+      height: 24px;
+      color: var(--accent);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      background: linear-gradient(90deg, #ffffff, #38bdf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1.1;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.12);
+      color: #86efac;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      transition: all 0.3s ease;
+    }
+
+    .badge .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--ok);
+      animation: pulseRing 2s infinite;
+    }
+
+    .badge.offline {
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .badge.offline .dot {
+      background: var(--crit);
+      animation: pulseRingRed 1.5s infinite;
+    }
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(180deg, #1b3660, #142848);
+      color: #e0f2fe;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 9px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      background: linear-gradient(180deg, #224478, #19345c);
+      border-color: rgba(56, 189, 248, 0.6);
+      box-shadow: 0 6px 18px rgba(56, 189, 248, 0.18);
+    }
+
+    button:active { transform: translateY(0); }
+
+    button.loading svg.spin-target {
+      animation: spin 0.8s linear infinite;
+    }
+
+    button.danger {
+      background: linear-gradient(180deg, #4b1825, #361019);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+    }
+
+    button.danger:hover {
+      background: linear-gradient(180deg, #632031, #471522);
+      border-color: rgba(239, 68, 68, 0.75);
+      box-shadow: 0 6px 18px rgba(239, 68, 68, 0.22);
+    }
+
+    /* Container */
+    .wrap {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 22px 24px 36px;
+    }
+
+    /* ECG Monitor Section (Top of Page) */
+    .ecg-section {
+      position: relative;
+      background: linear-gradient(180deg, rgba(9, 17, 32, 0.92), rgba(11, 20, 38, 0.96));
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      border-radius: 18px;
+      padding: 16px 20px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow), inset 0 0 40px rgba(16, 185, 129, 0.04);
+      overflow: hidden;
+      animation: fadeSlideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .ecg-section::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 80% 20%, rgba(16, 185, 129, 0.07), transparent 50%);
+      pointer-events: none;
+    }
+
+    .ecg-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 12px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .ecg-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .heart-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      display: grid;
+      place-items: center;
+      color: var(--ecg);
+      transition: transform 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .heart-icon.beat {
+      transform: scale(1.22);
+      background: rgba(16, 185, 129, 0.28);
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.55);
+    }
+
+    .ecg-title h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: #ecfdf5;
+    }
+
+    .ecg-title span {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .ecg-meta {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .ecg-tag {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      color: #94a3b8;
+    }
+
+    .ecg-bpm-box {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      padding: 4px 14px;
+      border-radius: 10px;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .ecg-bpm-val {
+      font-size: 22px;
+      font-weight: 700;
+      color: #34d399;
+      text-shadow: 0 0 12px rgba(52, 211, 153, 0.4);
+    }
+
+    .ecg-bpm-unit {
+      font-size: 11px;
+      color: #6ee7b7;
+      font-weight: 600;
+    }
+
+    .ecg-canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 155px;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #040914;
+      border: 1px solid rgba(16, 185, 129, 0.18);
+    }
+
+    #ecgCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* KPI Cards Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .card {
+      position: relative;
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s ease, box-shadow 0.28s ease;
+      animation: fadeSlideUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .card:nth-child(1) { animation-delay: 0.08s; }
+    .card:nth-child(2) { animation-delay: 0.16s; }
+    .card:nth-child(3) { animation-delay: 0.24s; }
+    .card:nth-child(4) { animation-delay: 0.32s; }
+
+    .card::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      right: 0;
+      left: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.5), transparent);
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(56, 189, 248, 0.38);
+      box-shadow: 0 18px 36px -10px rgba(0, 0, 0, 0.65);
+    }
+
+    .card:hover::after { opacity: 1; }
+
+    .card.has-crit {
+      animation: fadeSlideUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) both, critGlow 2.2s infinite;
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .card .label {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .card-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      color: var(--muted);
+    }
+
+    .card .value {
+      font-size: 32px;
+      font-weight: 800;
+      line-height: 1.2;
+      font-family: 'JetBrains Mono', 'Cairo', monospace;
+    }
+
+    .card .sub {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .value.ok { color: var(--ok); text-shadow: 0 0 18px rgba(34, 197, 94, 0.25); }
+    .value.warn { color: var(--warn); text-shadow: 0 0 18px rgba(245, 158, 11, 0.25); }
+    .value.crit { color: var(--crit); text-shadow: 0 0 18px rgba(239, 68, 68, 0.3); }
+    .value.accent { color: var(--accent); text-shadow: 0 0 18px rgba(56, 189, 248, 0.25); }
+
+    /* Main Panels */
+    .main {
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 18px;
+    }
+
+    .panel {
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      animation: fadeSlideUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation-delay: 0.38s;
+    }
+
+    .panel h2 {
+      margin: 0;
+      padding: 15px 18px;
+      font-size: 16px;
+      font-weight: 700;
+      background: rgba(12, 20, 38, 0.55);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .panel h2 small {
+      color: var(--accent);
+      font-weight: 600;
+      font-size: 12px;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+
+    th, td {
+      padding: 11px 14px;
+      border-bottom: 1px solid rgba(36, 50, 79, 0.55);
+      text-align: right;
+      vertical-align: middle;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 12px;
+      background: rgba(15, 23, 42, 0.45);
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+
+    tbody tr {
+      transition: background 0.2s ease, transform 0.2s ease;
+      animation: rowIn 0.35s ease both;
+    }
+
+    tbody tr:hover td {
+      background: rgba(56, 189, 248, 0.06);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .pill::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .pill.critical {
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+
+    .pill.warning {
+      background: rgba(245, 158, 11, 0.14);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+
+    .pill.normal {
+      background: rgba(34, 197, 94, 0.12);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.3);
+    }
+
+    .muted { color: var(--muted); }
+
+    .empty {
+      padding: 36px 20px;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    .foot {
+      margin-top: 20px;
+      padding: 14px 18px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      color: var(--muted);
+      font-size: 12.5px;
+      line-height: 1.9;
+      animation: fadeSlideUp 0.7s ease both;
+      animation-delay: 0.45s;
+    }
+
+    code {
+      background: rgba(56, 189, 248, 0.1);
+      color: #7dd3fc;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+    }
+
+    /* Toast Notifications */
+    .toast-container {
+      position: fixed;
+      bottom: 22px;
+      left: 22px;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 380px;
+    }
+
+    .toast {
+      background: rgba(15, 23, 42, 0.95);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--text);
+      padding: 13px 16px;
+      border-radius: 12px;
+      font-size: 13px;
+      line-height: 1.6;
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.5);
+      animation: fadeSlideUp 0.3s ease;
+      white-space: pre-line;
+    }
+
+    .toast.ok { border-color: rgba(34, 197, 94, 0.5); }
+    .toast.err { border-color: rgba(239, 68, 68, 0.55); }
+
+    @media (max-width: 1024px) {
+      .grid { grid-template-columns: repeat(2, 1fr); }
+      .main { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 600px) {
+      header { padding: 14px 16px; }
+      .wrap { padding: 16px; }
+      .grid { grid-template-columns: 1fr; }
+      .ecg-canvas-wrap { height: 125px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <div class="logo-box" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+        </svg>
+      </div>
+      <div>
+        <h1>TITAN</h1>
+        <p>نظام متابعة المرضى والتنبيه للطوارئ (نسخة تجريبية - بيانات افتراضية)</p>
+      </div>
+    </div>
+
+    <div class="controls">
+      <span class="badge" id="statusBadge">
+        <span class="dot"></span>
+        <span id="statusText">متصل</span>
+      </span>
+
+      <button id="refreshBtn" onclick="refreshAll(true)">
+        <svg class="spin-target" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>
+          <path d="M21 3v5h-5"/>
+        </svg>
+        تحديث
+      </button>
+
+      <button class="danger" onclick="sendTestAlert()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+        </svg>
+        إرسال تنبيه تجريبي
+      </button>
+    </div>
+  </header>
+
+  <div class="wrap">
+
+    <!-- تخطيط القلب العشوائي في أول الصفحة -->
+    <section class="ecg-section" aria-label="شاشة تخطيط القلب الحية">
+      <div class="ecg-header">
+        <div class="ecg-title">
+          <div class="heart-icon" id="heartIcon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+            </svg>
+          </div>
+          <div>
+            <h2>تخطيط القلب الحي (ECG Monitor - Lead II)</h2>
+            <span id="ecgSub">موجة تخطيط قلب عشوائية فورية • تتكيف تلقائياً مع قراءة النبض</span>
+          </div>
+        </div>
+
+        <div class="ecg-meta">
+          <span class="ecg-tag mono" dir="ltr">25 mm/s • 10 mm/mV</span>
+          <span class="ecg-tag" id="ecgRhythmState">إيقاع جيبي منتظم</span>
+          <div class="ecg-bpm-box" dir="ltr">
+            <span class="ecg-bpm-val mono" id="ecgBpmLive">74</span>
+            <span class="ecg-bpm-unit">BPM</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="ecg-canvas-wrap">
+        <canvas id="ecgCanvas"></canvas>
+      </div>
+    </section>
+
+    <!-- بطاقات الإحصائيات -->
+    <div class="grid">
+      <div class="card">
+        <div class="card-top">
+          <div class="label">آخر قراءة سكر</div>
+          <div class="card-icon">🩸</div>
+        </div>
+        <div class="value accent" id="vGlucose">--</div>
+        <div class="sub" id="vGlucoseTime">لا توجد قراءات بعد</div>
+      </div>
+
+      <div class="card">
+        <div class="card-top">
+          <div class="label">نبض القلب</div>
+          <div class="card-icon">💓</div>
+        </div>
+        <div class="value ok" id="vHr">--</div>
+        <div class="sub">bpm</div>
+      </div>
+
+      <div class="card">
+        <div class="card-top">
+          <div class="label">تشبع الأكسجين (SpO2)</div>
+          <div class="card-icon">🫁</div>
+        </div>
+        <div class="value ok" id="vSpo2">--</div>
+        <div class="sub">%</div>
+      </div>
+
+      <div class="card" id="critCard">
+        <div class="card-top">
+          <div class="label">التنبيهات الحرجة</div>
+          <div class="card-icon">🚨</div>
+        </div>
+        <div class="value crit" id="vCrit">0</div>
+        <div class="sub" id="vTotalAlerts">من أصل 0 تنبيه</div>
+      </div>
+    </div>
+
+    <!-- الجداول -->
+    <div class="main">
+      <div class="panel">
+        <h2>آخر القراءات <small id="readingsMeta">0 سجل</small></h2>
+        <div style="overflow:auto; max-height:520px">
+          <table>
+            <thead>
+              <tr>
+                <th>الوقت</th>
+                <th>المريض</th>
+                <th>السكر</th>
+                <th>النبض</th>
+                <th>SpO2</th>
+                <th>الحرارة</th>
+                <th>المصدر</th>
+                <th>الحالة</th>
+              </tr>
+            </thead>
+            <tbody id="readingsBody">
+              <tr><td colspan="8" class="empty">لا توجد قراءات بعد. شغّل المحاكي لإرسال بيانات تجريبية.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>سجل التنبيهات <small id="alertsMeta">0 تنبيه</small></h2>
+        <div style="overflow:auto; max-height:520px">
+          <table>
+            <thead>
+              <tr>
+                <th>الوقت</th>
+                <th>المستوى</th>
+                <th>المريض</th>
+                <th>الرسالة</th>
+              </tr>
+            </thead>
+            <tbody id="alertsBody">
+              <tr><td colspan="4" class="empty">لا توجد تنبيهات.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="foot">
+      <strong>ملاحظة:</strong> هذه نسخة تشغيل تجريبية ببيانات افتراضية (Mock). عند ربط الحساس الحقيقي (ESP32) أو مصدر بيانات حقيقي، يتم إرسال القراءات إلى <code dir="ltr">POST /api/readings</code> بنفس الشكل، وستظهر هنا تلقائياً.
+      <br>لتفعيل تنبيهات Telegram (اختياري): ضع <code dir="ltr">TELEGRAM_BOT_TOKEN</code> و <code dir="ltr">TELEGRAM_CHAT_ID</code> في ملف <code dir="ltr">.env</code> ثم أعد تشغيل الخادم.
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+<script>
+const API = ''; // same origin
+let liveHeartRateFromApi = null;
+
+/* ---------------- Toast Helper ---------------- */
+function showToast(msg, type = 'ok') {
+  const container = document.getElementById('toastContainer');
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  container.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(10px)';
+    el.style.transition = 'all 0.3s ease';
+    setTimeout(() => el.remove(), 320);
+  }, 4500);
+}
+
+/* ---------------- Formatting & Status ---------------- */
+function fmtTime(iso) {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  return d.toLocaleString('ar-JO');
+}
+
+function statusFor(r) {
+  const alerts = [];
+  if (r.glucose != null && (r.glucose < 70 || r.glucose > 250)) alerts.push('critical');
+  else if (r.glucose != null && r.glucose > 180) alerts.push('warning');
+  if (r.spo2 != null && r.spo2 < 92) alerts.push('critical');
+  if (r.heart_rate != null && (r.heart_rate < 50 || r.heart_rate > 120)) alerts.push('warning');
+  if (alerts.includes('critical')) return { label: 'حرج', cls: 'critical' };
+  if (alerts.includes('warning')) return { label: 'تحذير', cls: 'warning' };
+  return { label: 'طبيعي', cls: 'normal' };
+}
+
+function animateValue(el, newText) {
+  if (el.textContent !== String(newText)) {
+    el.textContent = newText;
+    el.classList.remove('pop');
+    void el.offsetWidth; // trigger reflow
+    el.classList.add('pop');
+  }
+}
+
+async function fetchJSON(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+/* ---------------- API Data Loaders ---------------- */
+async function loadStats() {
+  const badge = document.getElementById('statusBadge');
+  try {
+    const s = await fetchJSON(API + '/api/stats');
+    badge.classList.remove('offline');
+    document.getElementById('statusText').textContent = 'متصل - وضع ' + (s.mode === 'mock' ? 'تجريبي' : 'حقيقي');
+
+    const critCount = s.critical_alerts ?? 0;
+    animateValue(document.getElementById('vCrit'), critCount);
+    document.getElementById('vTotalAlerts').textContent = `من أصل ${s.total_alerts ?? 0} تنبيه`;
+    document.getElementById('critCard').classList.toggle('has-crit', critCount > 0);
+
+    if (s.latest_reading) {
+      const r = s.latest_reading;
+      animateValue(document.getElementById('vGlucose'), (r.glucose ?? '--') + (r.glucose != null ? ' mg/dL' : ''));
+      animateValue(document.getElementById('vHr'), r.heart_rate ?? '--');
+      animateValue(document.getElementById('vSpo2'), r.spo2 ?? '--');
+      document.getElementById('vGlucoseTime').textContent = 'آخر تحديث: ' + fmtTime(r.created_at);
+
+      const st = statusFor(r);
+      document.getElementById('vGlucose').className = 'value ' + (st.cls === 'critical' ? 'crit' : st.cls === 'warning' ? 'warn' : 'accent');
+
+      if (r.heart_rate != null && r.heart_rate > 30 && r.heart_rate < 220) {
+        liveHeartRateFromApi = r.heart_rate;
+      }
+    }
+  } catch (e) {
+    document.getElementById('statusText').textContent = 'غير متصل بالخادم (عرض محلي)';
+    badge.classList.add('offline');
+  }
+}
+
+async function loadReadings() {
+  const rows = await fetchJSON(API + '/api/readings?limit=20');
+  const body = document.getElementById('readingsBody');
+  document.getElementById('readingsMeta').textContent = rows.length + ' سجل';
+  if (!rows.length) {
+    body.innerHTML = '<tr><td colspan="8" class="empty">لا توجد قراءات بعد. شغّل المحاكي لإرسال بيانات تجريبية.</td></tr>';
+    return;
+  }
+  body.innerHTML = rows.map(r => {
+    const st = statusFor(r);
+    return `<tr>
+      <td class="muted mono" dir="ltr">${fmtTime(r.created_at)}</td>
+      <td><strong>${r.patient_id}</strong></td>
+      <td class="mono" dir="ltr">${r.glucose ?? '-'}</td>
+      <td class="mono" dir="ltr">${r.heart_rate ?? '-'}</td>
+      <td class="mono" dir="ltr">${r.spo2 ?? '-'}</td>
+      <td class="mono" dir="ltr">${r.temperature ?? '-'}</td>
+      <td class="muted">${r.source || '-'}</td>
+      <td><span class="pill ${st.cls}">${st.label}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+async function loadAlerts() {
+  const rows = await fetchJSON(API + '/api/alerts?limit=30');
+  const body = document.getElementById('alertsBody');
+  document.getElementById('alertsMeta').textContent = rows.length + ' تنبيه';
+  if (!rows.length) {
+    body.innerHTML = '<tr><td colspan="4" class="empty">لا توجد تنبيهات.</td></tr>';
+    return;
+  }
+  body.innerHTML = rows.map(a => `
+    <tr>
+      <td class="muted mono" dir="ltr">${fmtTime(a.created_at)}</td>
+      <td><span class="pill ${a.level}">${a.level === 'critical' ? 'حرج' : 'تحذير'}</span></td>
+      <td><strong>${a.patient_id}</strong></td>
+      <td>${a.message}</td>
+    </tr>`).join('');
+}
+
+async function refreshAll(manual = false) {
+  const btn = document.getElementById('refreshBtn');
+  if (manual) btn.classList.add('loading');
+  await Promise.allSettled([loadStats(), loadReadings(), loadAlerts()]);
+  if (manual) setTimeout(() => btn.classList.remove('loading'), 400);
+}
+
+async function sendTestAlert() {
+  try {
+    const r = await fetch(API + '/api/alerts/test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}'
+    });
+    const data = await r.json();
+    await refreshAll();
+    const tg = data.alerts && data.alerts[0] && data.alerts[0].telegram;
+    if (tg && tg.sent) {
+      showToast('تم إرسال التنبيه التجريبي ووصل إلى Telegram بنجاح ✅', 'ok');
+    } else if (tg && tg.reason === 'telegram not configured') {
+      showToast('تم إنشاء التنبيه التجريبي داخل النظام ✅\n(إرسال Telegram غير مفعّل لأن الإعدادات فارغة في .env)', 'ok');
+    } else if (tg) {
+      showToast('تم إنشاء التنبيه التجريبي داخل النظام ✅\nلكن فشل إرسال Telegram: ' + (tg.reason || tg.body || JSON.stringify(tg)), 'err');
+    } else {
+      showToast('تم إرسال التنبيه التجريبي ✅', 'ok');
+    }
+  } catch (e) {
+    showToast('فشل إرسال التنبيه: ' + e.message, 'err');
+  }
+}
+
+/* ---------------- Random Real-Time ECG Monitor ---------------- */
+(function initECG() {
+  const canvas = document.getElementById('ecgCanvas');
+  const ctx = canvas.getContext('2d');
+  const heartEl = document.getElementById('heartIcon');
+  const bpmLiveEl = document.getElementById('ecgBpmLive');
+  const rhythmEl = document.getElementById('ecgRhythmState');
+
+  let width = 0, height = 0, dpr = 1;
+  let points = [];
+  let cursorX = 0;
+  let phase = 0;
+  let currentBpm = 72 + Math.floor(Math.random() * 14);
+  let targetBpm = currentBpm;
+  let qrsGain = 1.0;
+  let baselineDrift = 0;
+  let beatTriggered = false;
+  let lastTime = performance.now();
+
+  // تغيير عشوائي طبيعي في نبض القلب كل بضع ثوانٍ
+  setInterval(() => {
+    if (liveHeartRateFromApi) {
+      // إضافة تذبذب بسيط حول قراءة الحساس الفعلية
+      targetBpm = liveHeartRateFromApi + Math.round((Math.random() - 0.5) * 4);
+    } else {
+      // توليد نبض عشوائي واقعي (أحياناً يرتفع أو ينخفض بشكل تلقائي)
+      const roll = Math.random();
+      if (roll < 0.15) {
+        targetBpm = 96 + Math.floor(Math.random() * 24); // تسارع خفيف عشوائي
+      } else if (roll < 0.25) {
+        targetBpm = 58 + Math.floor(Math.random() * 8);  // تباطؤ خفيف عشوائي
+      } else {
+        targetBpm = 68 + Math.floor(Math.random() * 20); // طبيعي
+      }
+    }
+  }, 3500);
+
+  function resize() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = Math.max(300, Math.floor(rect.width));
+    height = Math.max(100, Math.floor(rect.height));
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    points = new Array(width).fill(null);
+    cursorX = 0;
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+
+  // معادلة موجة P-QRS-T طبية واقعية مع ضوضاء عضلية خفيفة عشوائية
+  function ecgSample(p) {
+    // p بين 0 و 1 تمثل دورة نبضة قلب واحدة
+    const gaussian = (x, mu, sigma) => Math.exp(-Math.pow((x - mu) / sigma, 2) / 2);
+
+    const pWave = 0.14 * gaussian(p, 0.16, 0.028);
+    const qWave = -0.13 * gaussian(p, 0.275, 0.009);
+    const rWave = 1.05 * qrsGain * gaussian(p, 0.305, 0.011);
+    const sWave = -0.28 * gaussian(p, 0.335, 0.011);
+    const tWave = 0.28 * gaussian(p, 0.53, 0.042);
+    const uWave = 0.03 * gaussian(p, 0.66, 0.025);
+
+    const microNoise = (Math.random() - 0.5) * 0.025;
+    return pWave + qWave + rWave + sWave + tWave + uWave + baselineDrift + microNoise;
+  }
+
+  function triggerHeartBeatUI() {
+    heartEl.classList.add('beat');
+    setTimeout(() => heartEl.classList.remove('beat'), 140);
+  }
+
+  function drawGrid() {
+    const small = 16;
+    const large = small * 5;
+
+    ctx.lineWidth = 1;
+    // شبكة دقيقة
+    ctx.strokeStyle = 'rgba(16, 185, 129, 0.06)';
+    ctx.beginPath();
+    for (let x = 0; x < width; x += small) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, height);
+    }
+    for (let y = 0; y < height; y += small) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+    }
+    ctx.stroke();
+
+    // شبكة رئيسية
+    ctx.strokeStyle = 'rgba(16, 185, 129, 0.13)';
+    ctx.beginPath();
+    for (let x = 0; x < width; x += large) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, height);
+    }
+    for (let y = 0; y < height; y += large) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+    }
+    ctx.stroke();
+  }
+
+  function frame(now) {
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+
+    // تنعيم انتقال النبض
+    currentBpm += (targetBpm - currentBpm) * dt * 1.8;
+    const displayBpm = Math.round(currentBpm);
+    bpmLiveEl.textContent = displayBpm;
+
+    if (displayBpm > 100) {
+      rhythmEl.textContent = 'تسرع نبض عشوائي';
+      rhythmEl.style.color = '#fcd34d';
+    } else if (displayBpm < 60) {
+      rhythmEl.textContent = 'تباطؤ نبض خفيف';
+      rhythmEl.style.color = '#7dd3fc';
+    } else {
+      rhythmEl.textContent = 'إيقاع جيبي منتظم';
+      rhythmEl.style.color = '#94a3b8';
+    }
+
+    // سرعة المسح (بكسل في الثانية)
+    const speedPxPerSec = 145;
+    const steps = Math.max(1, Math.round(speedPxPerSec * dt));
+    const beatsPerSec = currentBpm / 60;
+    const phasePerStep = (beatsPerSec * dt) / steps;
+
+    for (let i = 0; i < steps; i++) {
+      phase += phasePerStep;
+      if (phase >= 1) {
+        phase -= 1;
+        // عشوائية خفيفة لارتفاع النبضة وانزياح خط الأساس لكل دورة جديدة
+        qrsGain = 0.88 + Math.random() * 0.26;
+        baselineDrift = (Math.random() - 0.5) * 0.05;
+        beatTriggered = false;
+      }
+
+      // تفعيل نبض أيقونة القلب عند قمة R
+      if (!beatTriggered && phase >= 0.30) {
+        beatTriggered = true;
+        triggerHeartBeatUI();
+      }
+
+      const val = ecgSample(phase);
+      const midY = height * 0.58;
+      const amp = height * 0.42;
+      const y = midY - val * amp;
+
+      points[cursorX] = y;
+      // مسح فجوة أمام رأس المسح (تأثير الشاشة الطبية)
+      const gap = 22;
+      for (let g = 1; g <= gap; g++) {
+        points[(cursorX + g) % width] = null;
+      }
+      cursorX = (cursorX + 1) % width;
+    }
+
+    // رسم الخلفية والشبكة
+    ctx.fillStyle = '#040914';
+    ctx.fillRect(0, 0, width, height);
+    drawGrid();
+
+    // رسم خط التخطيط المتوهج
+    ctx.save();
+    ctx.lineWidth = 2.2;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#10b981';
+    ctx.shadowColor = '#34d399';
+    ctx.shadowBlur = 10;
+
+    ctx.beginPath();
+    let drawing = false;
+    for (let x = 0; x < width; x++) {
+      const y = points[x];
+      if (y === null) {
+        drawing = false;
+      } else {
+        if (!drawing) {
+          ctx.moveTo(x, y);
+          drawing = true;
+        } else {
+          ctx.lineTo(x, y);
+        }
+      }
+    }
+    ctx.stroke();
+
+    // نقطة الفوسفور المضيئة في مقدمة الموجة
+    const headX = (cursorX - 1 + width) % width;
+    const headY = points[headX];
+    if (headY !== null) {
+      ctx.fillStyle = '#d1fae5';
+      ctx.shadowColor = '#34d399';
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.arc(headX, headY, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    requestAnimationFrame(frame);
+  }
+
+  requestAnimationFrame(frame);
+})();
+
+/* ---------------- Init ---------------- */
+refreshAll();
+setInterval(() => refreshAll(false), 5000);
+</script>
+</body>
+</html>
