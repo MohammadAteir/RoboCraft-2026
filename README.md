@@ -8,6 +8,8 @@
 
 ---
 
+![TITAN Dashboard](dashboard.png)
+
 ## 📌 About the Project
 
 TITAN is an intelligent health-monitoring and emergency-response system designed to monitor patient health readings, detect potentially dangerous conditions, and initiate a controlled human-supervised alert process.
